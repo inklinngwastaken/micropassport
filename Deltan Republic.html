@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Deltan Republic</title>
+  <meta name="" content="">
+  <style>
+    /* ---------- Colors: change these to restyle the whole page ---------- */
+    :root {
+      box-sizing: border-box;
+      padding-top: env(safe-area-inset-top, 0px);
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+
+      --bg: #fdf3ee;
+      --card: #ffffff;
+      --ink: #4a3f4f;
+      --muted: #8d8294;
+      --accent: #f4a6b8;      /* pink */
+      --accent-2: #a8d8ea;    /* sky blue */
+      --accent-3: #ffe2a8;    /* butter */
+      --line: #f0dfe0;
+      color-scheme: light;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) {
+        --bg: #060062;
+        --card: #302939;
+        --ink: #f3e9ef;
+        --muted: #b4a8bd;
+        --accent: #FFF200;
+        --accent-2: #FFAEC9;
+        --accent-3: #297E19;
+        --line: #433a4e;
+        color-scheme: dark;
+      }
+    }
+
+    /* ---------- Page ---------- */
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background:
+        radial-gradient(circle at 12% 8%, var(--accent-2) 0, transparent 22%),
+        radial-gradient(circle at 90% 18%, var(--accent) 0, transparent 20%),
+        radial-gradient(circle at 80% 92%, var(--accent-3) 0, transparent 22%),
+        var(--bg);
+      background-attachment: fixed;
+      color: var(--ink);
+      font: 17px/1.6 Nunito, system-ui, sans-serif;
+    }
+
+    /* ---------- Navbar (Citizen services) ---------- */
+    .navbar {
+      max-width: 720px;
+      margin: 16px auto 0;
+      padding: 12px 18px;
+      background: var(--card);
+      border: 2px solid var(--line);
+      border-radius: 24px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+
+      gap: 12px;
+    }
+    .navbar-title {
+      border-radius: 50%;
+    }
+    .services {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .service {
+      display: inline-flex;
+      flex-direction: column;
+      padding: 8px 14px;
+      border-radius: 14px;
+      text-decoration: none;
+      color: #4a3f4f;
+      font-size: 0.85rem;
+      line-height: 1.25;
+      transition: transform 0.2s;
+    }
+
+    .service:hover { transform: translateY(-2px) rotate(-1deg); }
+    .service:nth-child(1) { background: var(--accent); }
+    .service:nth-child(2) { background: var(--accent-2); }
+
+    .service strong {
+      display: block;
+      font-family: Fredoka, system-ui, sans-serif;
+      font-size: 1rem;
+    }
+
+    main {
+      max-width: 720px;
+      margin: 0 auto;
+      padding: 48px 20px 32px;
+    }
+
+    h1, h2 {
+      font-family: Fredoka, system-ui, sans-serif;
+      font-weight: 600;
+      line-height: 1.15;
+    }
+
+    h2 {
+      margin: 0 0 14px;
+      font-size: 1.5rem;
+    }
+
+    a { color: inherit; }
+    :focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+
+    /* ---------- Hero ---------- */
+    .hero {
+      text-align: center;
+      margin-bottom: 40px;
+    }
+
+    .emblem {
+      display: grid;
+      place-items: center;
+      width: 160px;
+      height: 160px;
+      margin: 0 auto 20px;
+      border: 3px dashed var(--accent);
+      border-radius: 50%;
+      background: var(--card);
+      color: var(--muted);
+      font-size: 0.9rem;
+      transition: transform 0.3s;
+    }
+
+    .emblem:hover { transform: rotate(-6deg) scale(1.05); }
+
+    .hero h1 {
+      margin: 0 0 8px;
+      font-size: clamp(2.2rem, 8vw, 3.4rem);
+    }
+
+    .tagline {
+      margin: 0;
+      color: var(--muted);
+      font-size: 1.1rem;
+    }
+
+    /* ---------- Cards ---------- */
+    .card {
+      margin-bottom: 22px;
+      padding: 24px;
+      background: var(--card);
+      border: 2px solid var(--line);
+      border-radius: 24px;
+    }
+
+    .card p { margin: 0; }
+    .card p + p { margin-top: 12px; }
+
+    .placeholder {
+      color: var(--muted);
+      font-style: italic;
+    }
+
+    .facts {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      gap: 12px;
+      margin: 0;
+    }
+
+    .fact {
+      padding: 14px 16px;
+      background: var(--bg);
+      border-radius: 16px;
+    }
+
+    .fact dt {
+      color: var(--muted);
+      font-size: 0.85rem;
+    }
+
+    .fact dd {
+      margin: 2px 0 0;
+      font-weight: 600;
+    }
+
+    footer {
+      padding: 12px 0 8px;
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.9rem;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      * { transition: none !important; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ===== Navbar: Citizen services ===== -->
+  <nav class="navbar" aria-label="Citizen services">
+    <img class="navbar-title" src="flag.png" width="64px" height="64px"></img>
+    <div class="services">
+      <a class="service" href="passport.html" title="Open your passport file and see it in 3D">
+        <strong>Passport viewer</strong>
+        Open your passport file and see it in 3D
+      </a>
+      <a class="service" href="viewer.html" title="Open your ID card file and see it in 3D">
+        <strong>ID card viewer</strong>
+        Open your ID card file and see it in 3D
+      </a>
+    </div>
+  </nav>
+
+<main>
+
+  <!-- ===== Top of the page ===== -->
+  <header class="hero">
+    <div class="emblem"><img src="emblem.png" width="150px" height="150px"></img></div>
+    <h1>Deltan Republic</h1>
+    <p class="tagline">Чү́გө̀ ғө̂ đәі, ғә̀ɛү іţđі̣ң чừң! (Homeland or death, we will prevail!)</p>
+  </header>
+
+  <!-- ===== About ===== -->
+  <section class="card">
+    <h2>About us</h2>
+    <p class="placeholder">The Deltan republic, known in shortform as Deltana (Ɗɛ̀łә̀đә̣გүɛķ) is a democratic republican Micronation under the wise leadership and guidance of the Premier Alexandra.</p>
+    <p class="placeholder">The flag of our republic contains 3 deltas, which represents the three principles of our homeland, while the green color represents the peaceful nature of our homeland.</p>
+  </section>
+
+  <!-- ===== Quick facts: swap the text for your own, add or remove boxes freely ===== -->
+  <section class="card">
+    <h2>Info</h2>
+    <dl class="facts">
+      <div class="fact"><dt>Capital</dt><dd class="placeholder">Nalzndam</dd></div>
+      <div class="fact"><dt>Founded</dt><dd class="placeholder">December 10th 2026 (or, November 19th 2024)</dd></div>
+      <div class="fact"><dt>Language</dt><dd class="placeholder">Deltan</dd></div>
+      <div class="fact"><dt>Currency</dt><dd class="placeholder">Egyptian pounds</dd></div>
+      <div class="fact"><dt>Leader</dt><dd class="placeholder">Premier of the deltan council Alexandra</dd></div>
+      <div class="fact"><dt>Citizens</dt><dd class="placeholder">1</dd></div>
+    </dl>
+  </section>
+
+  <footer>Made with love by the Premier of the Deltan Council</footer>
+</main>
+</body>
+</html>
