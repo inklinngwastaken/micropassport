@@ -1,0 +1,794 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>ID Card Viewer</title>
+  <meta name="claude:search" content="A 3D identity card viewer. Visitors open an ID card file issued to them and see their card as an interactive 3D object they can rotate, zoom and flip to see both sides. Gold-foil header, guilloche background and a machine-readable zone on the back.">
+  <link href="https://fonts.googleapis.com/css2?family=Spectral:wght@400;600&display=swap" rel="stylesheet">
+  <style>
+:root {
+  box-sizing: border-box;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+
+  --bg: #dfe3ea;
+  --panel: #f6f7f9;
+  --ink: #1b2230;
+  --muted: #5b6578;
+  --line: #c6ccd7;
+  --accent: #1f3a5f;
+  --foil: #b8902f;
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #10141b;
+    --panel: #181e27;
+    --ink: #e7eaf0;
+    --muted: #98a2b5;
+    --line: #2c3543;
+    --accent: #8fb0d8;
+    --foil: #d9b45a;
+    color-scheme: dark;
+  }
+}
+
+:root[data-theme="dark"] {
+  --bg: #10141b;
+  --panel: #181e27;
+  --ink: #e7eaf0;
+  --muted: #98a2b5;
+  --line: #2c3543;
+  --accent: #8fb0d8;
+  --foil: #d9b45a;
+  color-scheme: dark;
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  display: grid;
+  grid-template-columns: 330px 1fr;
+  background: var(--bg);
+  color: var(--ink);
+  font: 16px/1.5 Spectral, Georgia, serif;
+}
+
+/* ---------- Side panel ---------- */
+
+aside {
+  padding: 22px;
+  overflow: auto;
+  background: var(--panel);
+  border-right: 1px solid var(--line);
+}
+
+h1 {
+  margin: 0 0 2px;
+  font-size: 1.6rem;
+  font-weight: 600;
+}
+
+.note {
+  margin: 0 0 18px;
+  color: var(--muted);
+  font-size: 0.92rem;
+}
+
+label {
+  display: block;
+  margin: 10px 0 3px;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+input,
+select {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--ink);
+  font: inherit;
+}
+
+input:focus-visible,
+select:focus-visible,
+button:focus-visible {
+  outline: 2px solid var(--foil);
+  outline-offset: 2px;
+}
+
+/* ---------- Stage ---------- */
+
+main {
+  position: relative;
+  min-height: 0;
+}
+
+canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: grab;
+}
+
+.hint {
+  position: absolute;
+  top: 16px;
+  left: 0;
+  right: 0;
+  color: var(--muted);
+  font-size: 0.85rem;
+  text-align: center;
+  pointer-events: none;
+}
+
+.controls {
+  position: absolute;
+  bottom: 20px;
+  left: 50%;
+  display: flex;
+  gap: 8px;
+  transform: translateX(-50%);
+}
+
+button {
+  padding: 9px 18px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--panel);
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+
+button.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--panel);
+}
+
+aside button.primary {
+  width: 100%;
+  margin-top: 18px;
+}
+
+/* ---------- Small screens ---------- */
+
+@media (max-width: 760px) {
+  body {
+    grid-template-columns: 1fr;
+    grid-template-rows: 62vh auto;
+    height: auto;
+  }
+
+  main {
+    grid-row: 1;
+  }
+
+  aside {
+    border-right: 0;
+    border-top: 1px solid var(--line);
+  }
+}
+</style>
+</head>
+<body>
+<aside>
+  <h1>Your ID card</h1>
+  <p class="note">Open the ID card file you received from the issuing office. It stays in this browser.</p>
+
+  <label for="card-file">ID card file</label>
+  <input type="file" id="card-file" accept=".json,application/json">
+  <p class="note" id="load-status" aria-live="polite">No ID card opened yet.</p>
+</aside>
+<main>
+  <canvas id="stage" aria-label="3D ID card, drag to rotate"></canvas>
+  <p class="hint">Drag to turn · scroll to zoom · double-tap to flip</p>
+  <div class="controls">
+    <button class="primary" id="flip-button">Flip card</button>
+  </div>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+// ID card design and default holder details.
+// Everything that decides how an issued card looks lives here.
+// The config is saved inside every issued file, so the Viewer
+// always shows a card exactly as the Office designed it.
+
+const CONFIG = {
+  country: "Deltan Republic",
+  code: "DLT", // three-letter code used in the machine-readable zone
+  authority: "Ministry of the Interior",
+  title: "Identity Card",
+
+  cardColor: "#1f3a5f", // header band and card edges
+  foil: "#d9b45a",
+  paper: "#eef1e6",
+  pattern: "#8fa9c4",
+
+  // Built-in emblem: "sun", "star" or "none". Ignored when emblemSvg is set.
+  emblem: "sun",
+
+  // Paste a whole <svg>…</svg> file between the backticks to use your own emblem.
+  emblemSvg: ``,
+
+  // true stamps the SVG emblem in the foil color instead of its own colors.
+  foilTint: false,
+
+  // Draws a SPECIMEN watermark across the front.
+  specimen: true,
+
+  // Pre-filled values in the Office form.
+  defaults: {
+    surname: "Doe",
+    given: "Jane Alexandra",
+    nationality: "Deltan",
+    dob: "1992-04-18",
+    sex: "F",
+    pob: "Port Solen",
+    number: "DLT123456",
+    issue: "2024-01-10",
+    expiry: "2034-01-09",
+  },
+};
+</script>
+<script>
+// Machine-readable zone (the lines of <<< on the back of the card),
+// following the ICAO 9303 layout for ID cards: three lines of 30 characters.
+
+function toMrzText(value) {
+  return (value || "")
+    .toUpperCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "") // strip accents
+    .trim()
+    .replace(/[^A-Z0-9]/g, "<");
+}
+
+function padMrz(text, length) {
+  return (text + "<".repeat(length)).slice(0, length);
+}
+
+function mrzCheckDigit(text) {
+  const weights = [7, 3, 1];
+  let total = 0;
+
+  [...text].forEach((char, i) => {
+    let value = 0;
+    if (/\d/.test(char)) value = Number(char);
+    else if (char !== "<") value = char.charCodeAt(0) - 55; // A = 10
+    total += value * weights[i % 3];
+  });
+
+  return String(total % 10);
+}
+
+// "1992-04-18" → "920418"
+function mrzDate(isoDate) {
+  if (!isoDate) return "<<<<<<";
+  return isoDate.slice(2, 4) + isoDate.slice(5, 7) + isoDate.slice(8, 10);
+}
+
+function buildMrz(holder) {
+  const code = padMrz(CONFIG.code, 3);
+  const number = padMrz(toMrzText(holder.number), 9);
+  const birth = mrzDate(holder.dob);
+  const expiry = mrzDate(holder.expiry);
+  const optional1 = padMrz("", 15);
+  const optional2 = padMrz("", 11);
+  const sex = holder.sex === "M" || holder.sex === "F" ? holder.sex : "<";
+
+  const line1 = "I<" + code + number + mrzCheckDigit(number) + optional1;
+
+  const lineStart =
+    birth + mrzCheckDigit(birth) +
+    sex +
+    expiry + mrzCheckDigit(expiry) +
+    code +
+    optional2;
+
+  // The final check digit covers the document number, dates and optional data.
+  const composite =
+    line1.slice(5) +
+    birth + mrzCheckDigit(birth) +
+    expiry + mrzCheckDigit(expiry) +
+    optional2;
+
+  const line2 = lineStart + mrzCheckDigit(composite);
+
+  const line3 = padMrz(toMrzText(holder.surname) + "<<" + toMrzText(holder.given), 30);
+
+  return [line1, line2, line3];
+}
+</script>
+<script>
+// Draws the card's printed faces onto 2D canvases.
+// The 3D scene wraps these canvases onto the card as textures.
+
+// ID-1 card proportions (85.6 × 54 mm)
+const CARD_WIDTH = 1012;
+const CARD_HEIGHT = 638;
+const SERIF = "Spectral, Georgia, serif";
+const MONTHS = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
+
+function makeCanvas(width, height) {
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  return canvas;
+}
+
+const cardCanvases = {
+  front: makeCanvas(CARD_WIDTH, CARD_HEIGHT),
+  back: makeCanvas(CARD_WIDTH, CARD_HEIGHT),
+};
+
+// "1992-04-18" → "18 APR 1992"
+function formatDate(isoDate) {
+  if (!isoDate) return "";
+  return `${isoDate.slice(8, 10)} ${MONTHS[Number(isoDate.slice(5, 7)) - 1]} ${isoDate.slice(0, 4)}`;
+}
+
+// ---------- Emblem ----------
+
+let emblemImage = null;
+
+// Loads CONFIG.emblemSvg as an image. Resolves either way; on failure
+// the built-in emblem is used instead.
+function loadEmblem(svgText) {
+  emblemImage = null;
+  if (typeof svgText !== "string" || !svgText.trim()) return Promise.resolve();
+
+  const svg = new DOMParser().parseFromString(svgText.trim(), "image/svg+xml").documentElement;
+  if (svg.nodeName !== "svg") return Promise.resolve();
+
+  // Browsers need an explicit size to rasterize an SVG image.
+  const viewBox = (svg.getAttribute("viewBox") || "").split(/[\s,]+/).map(Number);
+  svg.setAttribute("width", viewBox[2] || parseFloat(svg.getAttribute("width")) || 100);
+  svg.setAttribute("height", viewBox[3] || parseFloat(svg.getAttribute("height")) || 100);
+
+  const source = new XMLSerializer().serializeToString(svg);
+  const image = new Image();
+
+  return new Promise((resolve) => {
+    image.onload = () => {
+      emblemImage = image;
+      resolve();
+    };
+    image.onerror = () => resolve();
+    image.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(source);
+  });
+}
+
+function drawSvgEmblem(g, x, y, radius, color) {
+  const box = radius * 1.8;
+  const naturalW = emblemImage.naturalWidth || 1;
+  const naturalH = emblemImage.naturalHeight || 1;
+  const scale = box / Math.max(naturalW, naturalH);
+  const w = Math.ceil(naturalW * scale);
+  const h = Math.ceil(naturalH * scale);
+
+  if (!CONFIG.foilTint) {
+    g.drawImage(emblemImage, x - w / 2, y - h / 2, w, h);
+    return;
+  }
+
+  // Keep the emblem's shape but paint it in a single color.
+  const tinted = makeCanvas(w, h);
+  const t = tinted.getContext("2d");
+  t.drawImage(emblemImage, 0, 0, w, h);
+  t.globalCompositeOperation = "source-in";
+  t.fillStyle = color;
+  t.fillRect(0, 0, w, h);
+  g.drawImage(tinted, x - w / 2, y - h / 2);
+}
+
+function drawEmblem(g, x, y, radius, color) {
+  if (emblemImage) return drawSvgEmblem(g, x, y, radius, color);
+  if (CONFIG.emblem === "none") return;
+
+  g.strokeStyle = color;
+  g.fillStyle = color;
+  g.lineWidth = 3;
+
+  g.beginPath();
+  g.arc(x, y, radius, 0, Math.PI * 2);
+  g.stroke();
+
+  if (CONFIG.emblem === "sun") {
+    g.beginPath();
+    g.arc(x, y, radius * 0.38, 0, Math.PI * 2);
+    g.fill();
+
+    for (let i = 0; i < 16; i++) {
+      const angle = (i * Math.PI) / 8;
+      g.beginPath();
+      g.moveTo(x + Math.cos(angle) * radius * 0.5, y + Math.sin(angle) * radius * 0.5);
+      g.lineTo(x + Math.cos(angle) * radius * 0.85, y + Math.sin(angle) * radius * 0.85);
+      g.stroke();
+    }
+  }
+
+  if (CONFIG.emblem === "star") {
+    g.beginPath();
+    for (let i = 0; i < 10; i++) {
+      const angle = (i * Math.PI) / 5 - Math.PI / 2;
+      const reach = i % 2 ? radius * 0.35 : radius * 0.8;
+      g.lineTo(x + Math.cos(angle) * reach, y + Math.sin(angle) * reach);
+    }
+    g.closePath();
+    g.fill();
+  }
+}
+
+// ---------- Backgrounds ----------
+
+// Wavy security-print lines across the page.
+function drawGuilloche(g) {
+  g.fillStyle = CONFIG.paper;
+  g.fillRect(0, 0, CARD_WIDTH, CARD_HEIGHT);
+
+  g.strokeStyle = CONFIG.pattern;
+  g.globalAlpha = 0.25;
+  g.lineWidth = 1;
+
+  for (let line = 0; line < 26; line++) {
+    g.beginPath();
+    for (let x = 0; x <= CARD_WIDTH; x += 6) {
+      const y = (line * CARD_HEIGHT) / 24 + Math.sin(x / 38 + line) * 14 + Math.sin(x / 11 + line * 2) * 4;
+      if (x === 0) g.moveTo(x, y);
+      else g.lineTo(x, y);
+    }
+    g.stroke();
+  }
+
+  g.globalAlpha = 1;
+}
+
+// ---------- Card faces ----------
+
+function drawCard(holder, photo, emptyPhotoText = "No photo") {
+  drawFront(cardCanvases.front.getContext("2d"), holder, photo, emptyPhotoText);
+  drawBack(cardCanvases.back.getContext("2d"), holder, photo);
+}
+
+function drawField(g, label, value, x, y) {
+  g.textAlign = "left";
+  g.fillStyle = "#5b6578";
+  g.font = `17px ${SERIF}`;
+  g.fillText(label, x, y);
+  g.fillStyle = "#141a26";
+  g.font = `600 26px ${SERIF}`;
+  g.fillText(String(value || "").toUpperCase(), x, y + 30);
+}
+
+function drawHeader(g) {
+  g.fillStyle = CONFIG.cardColor;
+  g.fillRect(0, 0, CARD_WIDTH, 86);
+  g.fillStyle = CONFIG.foil;
+  g.textAlign = "left";
+  g.font = `600 32px ${SERIF}`;
+  g.fillText(CONFIG.country.toUpperCase(), 36, 54);
+  g.textAlign = "right";
+  g.font = `24px ${SERIF}`;
+  g.fillText(CONFIG.title.toUpperCase(), CARD_WIDTH - 36, 54);
+}
+
+function drawFront(g, holder, photo, emptyPhotoText) {
+  drawGuilloche(g);
+
+  // Large faint emblem behind the details
+  g.globalAlpha = 0.18;
+  drawEmblem(g, 800, 380, 170, CONFIG.cardColor);
+  g.globalAlpha = 1;
+
+  drawHeader(g);
+  drawHolderPhoto(g, photo, emptyPhotoText);
+
+  drawField(g, "Surname", holder.surname, 300, 130);
+  drawField(g, "Given names", holder.given, 300, 200);
+  drawField(g, "Sex", holder.sex, 300, 270);
+  drawField(g, "Nationality", holder.nationality, 400, 270);
+  drawField(g, "Date of birth", formatDate(holder.dob), 640, 270);
+  drawField(g, "Document no.", holder.number, 300, 340);
+  drawField(g, "Date of expiry", formatDate(holder.expiry), 640, 340);
+
+  // Signature line
+  g.strokeStyle = "#5b6578";
+  g.beginPath();
+  g.moveTo(300, 540);
+  g.lineTo(620, 540);
+  g.stroke();
+  g.fillStyle = "#5b6578";
+  g.font = `17px ${SERIF}`;
+  g.textAlign = "left";
+  g.fillText("Holder’s signature", 300, 562);
+
+  if (CONFIG.specimen) drawSpecimenMark(g);
+}
+
+function drawHolderPhoto(g, photo, emptyPhotoText) {
+  const box = { x: 36, y: 120, w: 230, h: 295 };
+
+  g.fillStyle = "#cfd5de";
+  g.fillRect(box.x, box.y, box.w, box.h);
+
+  if (!photo) {
+    g.fillStyle = "#5b6578";
+    g.font = `22px ${SERIF}`;
+    g.textAlign = "center";
+    g.fillText(emptyPhotoText, box.x + box.w / 2, box.y + box.h / 2);
+    return;
+  }
+
+  // Crop to fill the box
+  const scale = Math.max(box.w / photo.width, box.h / photo.height);
+  const w = photo.width * scale;
+  const h = photo.height * scale;
+  g.save();
+  g.beginPath();
+  g.rect(box.x, box.y, box.w, box.h);
+  g.clip();
+  g.drawImage(photo, box.x + (box.w - w) / 2, box.y + (box.h - h) / 2, w, h);
+  g.restore();
+}
+
+function drawBack(g, holder, photo) {
+  drawGuilloche(g);
+  drawHeader(g);
+
+  // Contact chip
+  g.fillStyle = CONFIG.foil;
+  g.fillRect(36, 130, 110, 84);
+  g.strokeStyle = "#8a6a1f";
+  g.lineWidth = 2;
+  g.strokeRect(36, 130, 110, 84);
+  g.beginPath();
+  g.moveTo(36, 172);
+  g.lineTo(146, 172);
+  g.moveTo(91, 130);
+  g.lineTo(91, 214);
+  g.stroke();
+
+  drawField(g, "Place of birth", holder.pob, 200, 130);
+  drawField(g, "Date of issue", formatDate(holder.issue), 200, 200);
+  drawField(g, "Authority", CONFIG.authority, 200, 270);
+
+  // Faded "ghost" copy of the portrait
+  if (photo) {
+    g.globalAlpha = 0.22;
+    g.filter = "grayscale(1)";
+    g.drawImage(photo, 820, 120, 140, 180);
+    g.filter = "none";
+    g.globalAlpha = 1;
+  }
+
+  drawMrz(g, holder);
+}
+
+function drawSpecimenMark(g) {
+  g.save();
+  g.translate(CARD_WIDTH / 2, CARD_HEIGHT / 2 + 30);
+  g.rotate(-0.35);
+  g.fillStyle = "rgba(180, 40, 40, 0.16)";
+  g.font = `600 130px ${SERIF}`;
+  g.textAlign = "center";
+  g.fillText("SPECIMEN", 0, 0);
+  g.restore();
+}
+
+function drawMrz(g, holder) {
+  g.fillStyle = "#fbfbf7";
+  g.fillRect(0, 410, CARD_WIDTH, CARD_HEIGHT - 410);
+
+  g.fillStyle = "#111";
+  g.font = "600 44px 'OCR B', 'OCR-B', 'Courier New', monospace";
+  g.textAlign = "left";
+  buildMrz(holder).forEach((line, i) => g.fillText(line, 110, 480 + i * 60));
+}
+</script>
+<script>
+// The 3D card: a thin slab with the front and back faces as textures.
+
+const CARD = {
+  width: 1.4,
+  height: 1.4 * (54 / 85.6),
+  thickness: 0.012,
+};
+
+function createCardScene({ canvas, flipButton }) {
+  // ---------- Renderer, camera, lights ----------
+
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.outputEncoding = THREE.sRGBEncoding;
+
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(35, 1, 0.1, 50);
+  camera.position.z = 3;
+
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x445566, 0.9));
+  const keyLight = new THREE.DirectionalLight(0xffffff, 0.8);
+  keyLight.position.set(2, 3, 4);
+  scene.add(keyLight);
+
+  // ---------- Card ----------
+
+  const makeTexture = (source) => {
+    const texture = new THREE.CanvasTexture(source);
+    texture.encoding = THREE.sRGBEncoding;
+    texture.anisotropy = 8;
+    return texture;
+  };
+
+  const frontTexture = makeTexture(cardCanvases.front);
+  const backTexture = makeTexture(cardCanvases.back);
+  const edge = new THREE.MeshStandardMaterial({ color: CONFIG.cardColor, roughness: 0.5 });
+  const face = (map) => new THREE.MeshStandardMaterial({ map, roughness: 0.35, metalness: 0.05 });
+
+  // BoxGeometry face order: +x, -x, +y, -y, +z (front), -z (back)
+  const card = new THREE.Mesh(
+    new THREE.BoxGeometry(CARD.width, CARD.height, CARD.thickness),
+    [edge, edge, edge, edge, face(frontTexture), face(backTexture)]
+  );
+  scene.add(card);
+
+  // ---------- Interaction ----------
+
+  const view = {
+    rotationX: 0,
+    rotationY: 0,
+    targetX: -0.15,
+    targetY: 0.3,
+    drag: null,
+  };
+
+  const flip = () => (view.targetY += Math.PI);
+
+  flipButton.addEventListener("click", flip);
+  canvas.addEventListener("dblclick", flip);
+
+  canvas.addEventListener("pointerdown", (event) => {
+    view.drag = { x: event.clientX, y: event.clientY };
+    canvas.setPointerCapture(event.pointerId);
+    canvas.style.cursor = "grabbing";
+  });
+
+  canvas.addEventListener("pointermove", (event) => {
+    if (!view.drag) return;
+    view.targetY += (event.clientX - view.drag.x) * 0.01;
+    view.targetX = THREE.MathUtils.clamp(view.targetX + (event.clientY - view.drag.y) * 0.01, -1.2, 1.2);
+    view.drag = { x: event.clientX, y: event.clientY };
+  });
+
+  canvas.addEventListener("pointerup", () => {
+    view.drag = null;
+    canvas.style.cursor = "grab";
+  });
+
+  canvas.addEventListener(
+    "wheel",
+    (event) => {
+      event.preventDefault();
+      camera.position.z = THREE.MathUtils.clamp(camera.position.z + event.deltaY * 0.002, 1.4, 6);
+    },
+    { passive: false }
+  );
+
+  // ---------- Sizing and animation ----------
+
+  function resize() {
+    const { width, height } = canvas.parentElement.getBoundingClientRect();
+    renderer.setSize(width, height, false);
+    camera.aspect = width / height;
+    camera.updateProjectionMatrix();
+  }
+  window.addEventListener("resize", resize);
+  resize();
+
+  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  function animate(time) {
+    const ease = reducedMotion ? 1 : 0.1;
+    view.rotationX += (view.targetX - view.rotationX) * ease;
+    view.rotationY += (view.targetY - view.rotationY) * ease;
+    const sway = view.drag || reducedMotion ? 0 : Math.sin(time / 1700) * 0.03;
+    card.rotation.set(view.rotationX + sway, view.rotationY, 0);
+
+    renderer.render(scene, camera);
+    requestAnimationFrame(animate);
+  }
+  requestAnimationFrame(animate);
+
+  // ---------- Public API ----------
+
+  return {
+    refresh() {
+      edge.color.set(CONFIG.cardColor);
+      frontTexture.needsUpdate = true;
+      backTexture.needsUpdate = true;
+    },
+    // Turn to the nearest front-facing angle.
+    showFront() {
+      view.targetX = 0;
+      view.targetY = Math.round(view.targetY / (Math.PI * 2)) * Math.PI * 2;
+    },
+  };
+}
+</script>
+<script>
+// ID Card Viewer: open an issued ID card file and view it in 3D.
+
+const FILE_FORMAT = "idcard/1";
+
+// Until a file is opened, show a plain card.
+CONFIG.emblem = "none";
+
+const holder = {};
+let photo = null;
+
+drawCard(holder, photo);
+
+const card = createCardScene({
+  canvas: document.getElementById("stage"),
+  flipButton: document.getElementById("flip-button"),
+});
+
+const status = document.getElementById("load-status");
+
+function loadImage(src) {
+  return new Promise((resolve, reject) => {
+    const image = new Image();
+    image.onload = () => resolve(image);
+    image.onerror = reject;
+    image.src = src;
+  });
+}
+
+async function openCardFile(file) {
+  const cardFile = JSON.parse(await file.text());
+  if (!cardFile || cardFile.format !== FILE_FORMAT) throw new Error("Not an ID card file");
+
+  // Take the issuing office's design and the holder's details from the file.
+  Object.assign(CONFIG, cardFile.config || {});
+  for (const key of Object.keys(holder)) delete holder[key];
+  Object.assign(holder, cardFile.data || {});
+
+  // Only accept embedded images, never links to elsewhere.
+  const photoSource = cardFile.photo;
+  photo = typeof photoSource === "string" && photoSource.startsWith("data:image/")
+    ? await loadImage(photoSource)
+    : null;
+
+  await loadEmblem(CONFIG.emblemSvg);
+  drawCard(holder, photo);
+  card.refresh();
+}
+
+document.getElementById("card-file").addEventListener("change", async (event) => {
+  const file = event.target.files[0];
+  if (!file) return;
+
+  try {
+    await openCardFile(file);
+    const name = [holder.given, holder.surname].filter(Boolean).join(" ");
+    status.textContent = `Showing the ID card of ${name}.`;
+    card.showFront();
+  } catch {
+    status.textContent = "That file isn’t an ID card file. Ask the issuing office to send it again.";
+  }
+});
+</script>
+</body>
+</html>
