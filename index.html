@@ -10,15 +10,14 @@
 <body>
 <aside>
   <h1>Your passport</h1>
-  <p class="note">Open the passport file you received from the issuing office. It stays in this browser.</p>
+  <p class="note">Open the passport file you received from the issuing office.</p>
 
   <label for="passport-file">Passport file</label>
   <input type="file" id="passport-file" accept=".json,application/json">
-  <p class="note" id="load-status" aria-live="polite">No passport opened yet.</p>
+  <p class="note" id="load-status" aria-live="polite">Open your passport!.</p>
 </aside>
 <main>
   <canvas id="stage" aria-label="3D passport, drag to rotate"></canvas>
-  <p class="hint">Drag to turn · scroll to zoom · double-tap to open</p>
   <div class="controls">
     <button class="primary" id="open-button">Open passport</button>
     <button id="flip-button">Flip over</button>
