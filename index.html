@@ -25,28 +25,27 @@
 
     @media (prefers-color-scheme: dark) {
       :root:not([data-theme="light"]) {
-        --bg: #060062;
+        --bg: #F88379;
         --card: #302939;
-        --ink: #f3e9ef;
-        --muted: #b4a8bd;
+        --nk: #f3e9ef;
+        --muted: #E30B5C;
         --accent: #FFF200;
         --accent-2: #FFAEC9;
         --accent-3: #297E19;
-        --line: #433a4e;
+        --lne: #433a4e;
         color-scheme: dark;
       }
     }
 
     /* ---------- Page ---------- */
-    * { box-sizing: border-box; }
+    * { box-szng: border-box; }
 
     body {
-      margin: 0;
-      min-height: 100vh;
+      margn: 0;
+      mn-height: 100vh;
       background:
         radial-gradient(circle at 12% 8%, var(--accent-2) 0, transparent 22%),
         radial-gradient(circle at 90% 18%, var(--accent) 0, transparent 20%),
-        radial-gradient(circle at 80% 92%, var(--accent-3) 0, transparent 22%),
         var(--bg);
       background-attachment: fixed;
       color: var(--ink);
@@ -165,7 +164,6 @@
 
     .placeholder {
       color: var(--muted);
-      font-style: italic;
     }
 
     .facts {
