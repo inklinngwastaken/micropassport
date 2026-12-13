@@ -4,7 +4,7 @@ const CONFIG = {
   authority: "Ministry of Foreign Affairs",
   title: "Passport",
 
-  coverColor: "#1f3a5f",
+  coverColor: "#E0115F",
   foil: "#d9b45a",
   paper: "#eef1e6",
   pattern: "#8fa9c4",
